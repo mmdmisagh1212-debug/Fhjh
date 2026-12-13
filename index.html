@@ -1,1 +1,371 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>پنل وایرگارد</title>
+<style>
+:root{--bg:#eef1ee;--card:#fff;--ink:#16221d;--mut:#6b7a72;--pri:#0f6b4f;--pri2:#0b4f3a;--line:#d9e0db;--red:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Vazirmatn",system-ui,sans-serif;line-height:1.7}
+.wrap{max-width:980px;margin:0 auto;padding:16px}
+h1,h2,h3{margin:0 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+input,select,button{font:inherit;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:#fff;color:var(--ink);width:100%}
+button{cursor:pointer;width:auto;background:var(--pri);color:#fff;border:0}
+button:hover{background:var(--pri2)}
+button.alt{background:#e6ece8;color:var(--ink)}
+button.alt:hover{background:#d8e0db}
+a.btn{display:inline-block;padding:7px 12px;font-size:14px;border-radius:10px;background:#e6ece8;color:var(--ink);text-decoration:none}
+a.btn:hover{background:#d8e0db}
+button.del{background:var(--red)}
+:focus-visible{outline:3px solid #f0b429;outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+label{display:block;font-size:13px;color:var(--mut);margin-bottom:3px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tabs button{background:#dfe7e2;color:var(--ink)}
+.tabs button.on{background:var(--pri);color:#fff}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.stat b{font-size:26px;display:block}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.tags span{display:inline-block;background:#e6f0ea;border-radius:8px;padding:2px 9px;margin:2px;font-size:13px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.acts button{padding:7px 12px;font-size:14px}
+.bar{height:8px;border-radius:6px;background:#e1e8e4;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--pri)}
+.hide{display:none}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 18px;border-radius:10px;opacity:0;transition:.2s;pointer-events:none}
+.toast.on{opacity:1}
+.login{max-width:360px;margin:12vh auto}
+.err{color:var(--red);min-height:22px;font-size:14px}
+.ltr{direction:ltr;unicode-bidi:plaintext}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="card">در حال بارگذاری پنل...</div></div>
+<noscript><div class="wrap"><div class="card">برای استفاده از پنل باید جاوااسکریپت مرورگر فعال باشد.</div></div></noscript>
+<script>
+window.addEventListener("error",function(e){
+  var a=document.getElementById("app");
+  if(a)a.innerHTML='<div class="card" style="direction:ltr;color:#b3261e">خطا / Error: '+String(e.message)+'</div>';
+});
+</script>
+<div class="toast" id="toast"></div>
 
+<script>
+/* ============ تنظیمات ============ */
+const ADMIN_USER = "misi4582_2.";
+const ADMIN_PASS = "misi4582_2.";
+/* آدرس خود پنل روی گیت‌هاب. لینک ساب با همین آدرس ساخته می‌شود.
+   مثال: "https://USERNAME.github.io/REPO/"   (اگر خالی بماند، آدرس همان صفحه‌ای که باز است استفاده می‌شود) */
+const PUBLIC_URL = "";
+
+/* برای اتصال واقعی، endpoint و pub هر سرور را با مقدار سرور واقعی خودت عوض کن.
+   اگر pub خالی باشد، پنل خودش یک کلید معتبر می‌سازد تا فایل بدون خطا وارد وایرگارد شود. */
+const SERVERS = [
+  {id:"de", name:"آلمان",   flag:"🇩🇪", endpoint:"de.example.com:51820", pub:""},
+  {id:"ae", name:"امارات",  flag:"🇦🇪", endpoint:"ae.example.com:51820", pub:""},
+  {id:"qa", name:"قطر",     flag:"🇶🇦", endpoint:"qa.example.com:51820", pub:""},
+  {id:"fi", name:"فنلاند",  flag:"🇫🇮", endpoint:"fi.example.com:51820", pub:""},
+  {id:"br", name:"برزیل",   flag:"🇧🇷", endpoint:"br.example.com:51820", pub:""},
+  {id:"fr", name:"فرانسه",  flag:"🇫🇷", endpoint:"fr.example.com:51820", pub:""},
+  {id:"tr", name:"ترکیه",   flag:"🇹🇷", endpoint:"tr.example.com:51820", pub:""},
+  {id:"ir", name:"ایران",   flag:"🇮🇷", endpoint:"ir.example.com:51820", pub:""}
+];
+const SIMS  = ["همه","همراه اول","ایرانسل","رایتل","شاتل موبایل"];
+const GAMES = ["همه","PUBG Mobile","Call of Duty","Free Fire","Clash Royale","Fortnite","Valorant","Dota 2","CS2"];
+
+/* ============ ابزارها ============ */
+const $ = (s,r=document)=>r.querySelector(s);
+const esc = s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const b64 = u8=>btoa(String.fromCharCode(...u8));
+const enc = o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const dec = s=>JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,"+").replace(/_/g,"/")))));
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("on");setTimeout(()=>e.classList.remove("on"),1600)}
+function load(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function manualCopy(t){
+  const old=document.getElementById("mc");if(old)old.remove();
+  const d=document.createElement("div");d.id="mc";
+  d.style.cssText="position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px;z-index:99";
+  d.innerHTML='<div class="card" style="max-width:520px;width:100%;margin:0"><p>کپی خودکار انجام نشد. متن زیر را نگه دارید و کپی کنید:</p><textarea id="mct" readonly class="ltr" style="width:100%;height:140px;font-size:14px"></textarea><div class="acts"><button id="mcx">بستن</button></div></div>';
+  document.body.appendChild(d);
+  const ta=document.getElementById("mct");ta.value=t;ta.focus();ta.select();
+  document.getElementById("mcx").onclick=()=>d.remove();
+}
+async function copy(t){
+  let ok=false;
+  try{ if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(t);ok=true} }catch(e){}
+  if(!ok){
+    try{
+      const a=document.createElement("textarea");
+      a.value=t;a.setAttribute("readonly","");
+      a.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";
+      document.body.appendChild(a);a.focus();a.select();a.setSelectionRange(0,t.length);
+      ok=document.execCommand("copy");a.remove();
+    }catch(e){ok=false}
+  }
+  if(ok)toast("کپی شد");else manualCopy(t);
+}
+async function download(name,text){
+  const safe=name.replace(/[^\w\u0600-\u06FF.-]+/g,"_");
+  try{
+    const d=window.claude&&await window.claude.use("downloads");
+    if(d){await d.save({filename:safe+".txt",data:text});return}
+  }catch(e){toast("ذخیره فایل انجام نشد");return}
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));
+  a.download=safe+".conf";
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+async function genKeys(){
+  const kp=await crypto.subtle.generateKey({name:"X25519"},true,["deriveBits"]);
+  const priv=new Uint8Array(await crypto.subtle.exportKey("pkcs8",kp.privateKey)).slice(-32);
+  const pub=new Uint8Array(await crypto.subtle.exportKey("raw",kp.publicKey));
+  return {priv:b64(priv),pub:b64(pub)}
+}
+
+/* ============ داده ============ */
+let configs = load("wg_configs",[]);
+let serverKeys = load("wg_server_keys",{});
+let counter = load("wg_counter",1);
+configs.forEach(c=>{if(!c.sub)c.sub=rid()});save("wg_configs",configs);
+
+async function serverPub(s){
+  if(s.pub) return s.pub;
+  if(!serverKeys[s.id]){serverKeys[s.id]=(await genKeys()).pub;save("wg_server_keys",serverKeys)}
+  return serverKeys[s.id]
+}
+async function buildConf(c){
+  const s=srv(c.server);
+  const n=c.n;
+  return `[Interface]
+PrivateKey = ${c.priv}
+Address = 10.8.${(n>>8)&255}.${n&255}/32
+DNS = 1.1.1.1, 8.8.8.8
+MTU = 1280
+
+[Peer]
+PublicKey = ${await serverPub(s)}
+AllowedIPs = 0.0.0.0/0, ::/0
+Endpoint = ${s.endpoint}
+PersistentKeepalive = 25
+`}
+function rid(){const a=new Uint8Array(16);crypto.getRandomValues(a);return Array.from(a,x=>x.toString(16).padStart(2,"0")).join("")}
+function u64(str){return btoa(unescape(encodeURIComponent(str)))}
+function ghInfo(){
+  const g=load("wg_gh",{});
+  if(g.owner&&g.repo)return {owner:g.owner,repo:g.repo};
+  if(location.hostname.endsWith(".github.io")){
+    const o=location.hostname.split(".")[0];
+    let r=location.pathname.split("/")[1]||"";
+    if(!r||r.endsWith(".html"))r=o+".github.io";
+    return {owner:o,repo:r}
+  }
+  return null
+}
+function baseUrl(){
+  if(PUBLIC_URL)return PUBLIC_URL;
+  const g=load("wg_gh",{});
+  if(g.owner&&g.repo&&!location.hostname.endsWith(".github.io")){
+    return "https://"+g.owner+".github.io/"+(g.repo.toLowerCase()===(g.owner+".github.io").toLowerCase()?"":g.repo+"/")
+  }
+  return location.origin+location.pathname.replace(/index\.html$/,"")
+}
+function subLink(c){return baseUrl()+"?s="+c.sub}
+function subData(c){return {name:c.name,gb:c.gb,days:c.days,users:c.users,server:c.server,sim:c.sim,game:c.game,created:c.created,conf:c.conf}}
+async function publishSub(c){
+  const g=ghInfo(),t=(load("wg_gh",{})).token;
+  if(!g||!t)return "no";
+  const url="https://api.github.com/repos/"+g.owner+"/"+g.repo+"/contents/s/"+c.sub+".json";
+  const H={Authorization:"Bearer "+t,Accept:"application/vnd.github+json","Content-Type":"application/json"};
+  const body={message:"sub "+c.sub.slice(0,6),content:u64(JSON.stringify(subData(c)))};
+  if(c.sha)body.sha=c.sha;
+  try{
+    let r=await fetch(url,{method:"PUT",headers:H,body:JSON.stringify(body)});
+    if(r.status===409||r.status===422){
+      const cur=await fetch(url,{headers:H});
+      if(cur.ok){body.sha=(await cur.json()).sha;r=await fetch(url,{method:"PUT",headers:H,body:JSON.stringify(body)})}
+    }
+    if(r.status===401||r.status===403)return "auth";
+    if(r.status===404)return "repo";
+    if(!r.ok)return "err";
+    c.sha=(await r.json()).content.sha;c.pub=true;return "ok"
+  }catch(e){return "net"}
+}
+async function removeSub(c){
+  const g=ghInfo(),t=(load("wg_gh",{})).token;
+  if(!g||!t||!c.pub)return;
+  const url="https://api.github.com/repos/"+g.owner+"/"+g.repo+"/contents/s/"+c.sub+".json";
+  const H={Authorization:"Bearer "+t,Accept:"application/vnd.github+json","Content-Type":"application/json"};
+  try{
+    let sha=c.sha;
+    const cur=await fetch(url,{headers:H});
+    if(cur.ok)sha=(await cur.json()).sha;
+    await fetch(url,{method:"DELETE",headers:H,body:JSON.stringify({message:"rm",sha})})
+  }catch(e){}
+}
+const PUB_MSG={ok:"لینک ساب منتشر شد (تا یک دقیقه طول می‌کشد فعال شود)",no:"برای منتشر شدن لینک ساب، توکن گیت‌هاب را در تنظیمات وارد کنید",auth:"توکن گیت‌هاب معتبر نیست یا دسترسی ندارد",repo:"ریپازیتوری پیدا نشد؛ نام کاربر و ریپو را در تنظیمات بررسی کنید",err:"انتشار انجام نشد",net:"اینترنت قطع است"};
+function srv(id){return SERVERS.find(x=>x.id===id)||SERVERS[0]}
+function daysLeft(c){return Math.max(0,Math.ceil((c.created+c.days*864e5-Date.now())/864e5))}
+
+/* ============ صفحه ساب ============ */
+function renderSub(d){
+  const s=srv(d.server);
+  const left=Math.max(0,Math.ceil((d.created+d.days*864e5-Date.now())/864e5));
+  $("#app").innerHTML=`
+  <div class="card login" style="margin-top:6vh;max-width:520px">
+    <h2>${esc(d.name)}</h2>
+    <div class="grid" style="margin:12px 0">
+      <div class="stat"><label>حجم</label><b>${esc(d.gb)} گیگ</b></div>
+      <div class="stat"><label>تعداد کاربر</label><b>${esc(d.users)}</b></div>
+      <div class="stat"><label>مدت</label><b>${esc(d.days)} روز</b></div>
+      <div class="stat"><label>باقی‌مانده</label><b>${left} روز</b></div>
+    </div>
+    <div class="tags"><span>${s.flag} ${s.name}</span><span>سیم‌کارت: ${esc(d.sim)}</span><span>بازی: ${esc(d.game)}</span></div>
+    <div class="acts">
+      <button id="sd">دانلود کانفیگ</button>
+      <button class="alt" id="sc">کپی کانفیگ</button>
+    </div>
+  </div>`;
+  $("#sd").onclick=()=>download(d.name,d.conf);
+  $("#sc").onclick=()=>copy(d.conf);
+}
+
+/* ============ ورود ============ */
+function renderLogin(){
+  $("#app").innerHTML=`
+  <form class="card login" id="lf">
+    <h2>ورود به پنل وایرگارد</h2>
+    <label>نام کاربری</label><input id="u" autocomplete="username" class="ltr">
+    <label style="margin-top:10px">رمز عبور</label><input id="p" type="password" autocomplete="current-password" class="ltr">
+    <div class="err" id="e"></div>
+    <button type="submit" style="width:100%">ورود</button>
+  </form>`;
+  $("#lf").onsubmit=e=>{
+    e.preventDefault();
+    if($("#u").value===ADMIN_USER&&$("#p").value===ADMIN_PASS){try{sessionStorage.setItem("wg_in","1")}catch(e){window.__in=1};renderPanel()}
+    else $("#e").textContent="نام کاربری یا رمز اشتباه است."
+  }
+}
+
+/* ============ پنل ============ */
+let tab="dash", editId=null;
+function renderPanel(){
+  $("#app").innerHTML=`
+  <div class="top"><h1>پنل وایرگارد</h1><button class="alt" id="lo">خروج</button></div>
+  <div class="tabs">
+    <button data-t="dash" class="${tab==="dash"?"on":""}">داشبورد</button>
+    <button data-t="list" class="${tab==="list"?"on":""}">کانفیگ‌ها</button>
+  </div>
+  <div id="view"></div>`;
+  $("#lo").onclick=()=>{try{sessionStorage.removeItem("wg_in")}catch(e){};window.__in=0;renderLogin()};
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{tab=b.dataset.t;editId=null;renderPanel()});
+  tab==="dash"?renderDash():renderList();
+}
+
+function renderDash(){
+  const totalGb=configs.reduce((a,c)=>a+Number(c.gb),0);
+  const users=configs.reduce((a,c)=>a+Number(c.users),0);
+  const active=configs.filter(c=>daysLeft(c)>0).length;
+  const per=SERVERS.map(s=>({s,n:configs.filter(c=>c.server===s.id).length}));
+  const max=Math.max(1,...per.map(x=>x.n));
+  $("#view").innerHTML=`
+  <div class="stats">
+    <div class="stat"><label>کل کانفیگ‌ها</label><b>${configs.length}</b></div>
+    <div class="stat"><label>فعال</label><b>${active}</b></div>
+    <div class="stat"><label>مجموع حجم (گیگ)</label><b>${totalGb}</b></div>
+    <div class="stat"><label>مجموع کاربران</label><b>${users}</b></div>
+  </div>
+  <div class="card" style="margin-top:14px"><h3>کانفیگ‌ها به تفکیک سرور</h3>
+    ${per.map(x=>`<div class="row" style="margin:8px 0"><span style="min-width:110px">${x.s.flag} ${x.s.name}</span>
+      <div class="bar" style="flex:1"><i style="width:${x.n/max*100}%"></i></div><b>${x.n}</b></div>`).join("")}
+  </div>
+  <div class="card"><h3>آخرین کانفیگ‌ها</h3>
+    ${configs.length?configs.slice(-5).reverse().map(c=>{const s=srv(c.server);
+      return `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(c.name)}</b>
+      <span class="tags"><span>${s.flag} ${s.name}</span><span>${esc(c.gb)} گیگ</span><span>${daysLeft(c)} روز مانده</span></span></div>`}).join(""):"<p style='color:var(--mut)'>هنوز کانفیگی نساخته‌اید. از تب «کانفیگ‌ها» اولین کانفیگ را بسازید.</p>"}
+  </div>`;
+}
+
+function formHtml(c){
+  c=c||{name:"",gb:10,days:30,users:1,server:"de",sim:"همه",game:"همه"};
+  return `<form class="card" id="cf"><h3>${editId?"ویرایش کانفیگ":"ساخت کانفیگ جدید"}</h3>
+  <div class="grid">
+    <div><label>اسم کانفیگ</label><input id="f_name" required value="${esc(c.name)}"></div>
+    <div><label>حجم (گیگ)</label><input id="f_gb" type="number" min="1" required value="${c.gb}"></div>
+    <div><label>تعداد روز</label><input id="f_days" type="number" min="1" required value="${c.days}"></div>
+    <div><label>تعداد کاربر</label><input id="f_users" type="number" min="1" required value="${c.users}"></div>
+    <div><label>سرور</label><select id="f_server">${SERVERS.map(s=>`<option value="${s.id}" ${c.server===s.id?"selected":""}>${s.flag} ${s.name}</option>`).join("")}</select></div>
+    <div><label>نوع سیم‌کارت</label><select id="f_sim">${SIMS.map(x=>`<option ${c.sim===x?"selected":""}>${x}</option>`).join("")}</select></div>
+    <div><label>نوع بازی</label><select id="f_game">${GAMES.map(x=>`<option ${c.game===x?"selected":""}>${x}</option>`).join("")}</select></div>
+  </div>
+  <div class="acts"><button type="submit">${editId?"ذخیره تغییرات":"ساخت کانفیگ"}</button>
+  ${editId?'<button type="button" class="alt" id="cx">انصراف</button>':""}</div></form>`;
+}
+
+function settingsHtml(){
+  const g=ghInfo(),st=load("wg_gh",{});
+  return `<form class="card" id="sf"><h3>تنظیمات لینک ساب (گیت‌هاب)</h3>
+  <p style="color:var(--mut);margin:0 0 10px">لینک ساب واقعی با ذخیره فایل در ریپازیتوری شما ساخته می‌شود. توکن گیت‌هاب با دسترسی Contents: Read and write فقط روی همین ریپو لازم است.</p>
+  <div class="grid">
+    <div><label>نام کاربری گیت‌هاب</label><input id="g_o" class="ltr" value="${esc(g?g.owner:"")}"></div>
+    <div><label>نام ریپازیتوری</label><input id="g_r" class="ltr" value="${esc(g?g.repo:"")}"></div>
+    <div><label>توکن گیت‌هاب</label><input id="g_t" type="password" class="ltr" placeholder="${st.token?"ذخیره شده است":"github_pat_..."}"></div>
+  </div>
+  <div class="acts"><button type="submit">ذخیره تنظیمات</button></div></form>`
+}
+function renderList(){
+  const c=editId?configs.find(x=>x.id===editId):null;
+  $("#view").innerHTML=settingsHtml()+formHtml(c)+(configs.length?configs.map(c=>{
+    const s=srv(c.server);
+    return `<div class="card"><div class="row"><h3 style="margin:0">${esc(c.name)}</h3>
+      <span style="color:var(--mut)">${daysLeft(c)} روز باقی‌مانده · ${c.pub?"لینک منتشر شده":"لینک منتشر نشده"}</span></div>
+      <div class="tags"><span>${s.flag} ${s.name}</span><span>${esc(c.gb)} گیگ</span><span>${esc(c.days)} روز</span>
+      <span>${esc(c.users)} کاربر</span><span>سیم‌کارت: ${esc(c.sim)}</span><span>بازی: ${esc(c.game)}</span></div>
+      <label style="margin-top:10px">لینک ساب</label>
+      <input readonly class="ltr" value="${esc(subLink(c))}" onfocus="this.select()">
+      <div class="acts">
+        <a class="btn" href="${esc(subLink(c))}" target="_blank" rel="noopener">باز کردن لینک ساب</a>
+        <button data-a="dl" data-id="${c.id}">دانلود کانفیگ</button>
+        <button class="alt" data-a="cp" data-id="${c.id}">کپی کانفیگ</button>
+        <button class="alt" data-a="sub" data-id="${c.id}">کپی لینک ساب</button>
+        <button class="alt" data-a="pub" data-id="${c.id}">انتشار لینک ساب</button>
+        <button class="alt" data-a="ed" data-id="${c.id}">ویرایش</button>
+        <button class="del" data-a="rm" data-id="${c.id}">حذف</button>
+      </div></div>`}).join(""):"<p style='color:var(--mut)'>هنوز کانفیگی وجود ندارد.</p>");
+
+  $("#cf").onsubmit=async e=>{
+    e.preventDefault();
+    const v={name:$("#f_name").value.trim(),gb:+$("#f_gb").value,days:+$("#f_days").value,users:+$("#f_users").value,
+      server:$("#f_server").value,sim:$("#f_sim").value,game:$("#f_game").value};
+    try{
+      if(editId){
+        const i=configs.findIndex(x=>x.id===editId);
+        Object.assign(configs[i],v);
+        configs[i].conf=await buildConf(configs[i]);
+      }else{
+        const k=await genKeys();
+        const n=++counter;save("wg_counter",counter);
+        const cfg={id:Date.now().toString(36),sub:rid(),n,priv:k.priv,created:Date.now(),...v};
+        cfg.conf=await buildConf(cfg);
+        configs.push(cfg);
+      }
+      const cur=editId?configs.find(x=>x.id===editId):configs[configs.length-1];
+      const st=await publishSub(cur);
+      save("wg_configs",configs);editId=null;renderList();toast(PUB_MSG[st]||"ذخیره شد");
+    }catch(err){toast("مرورگر شما از ساخت کلید پشتیبانی نمی‌کند؛ Chrome یا Safari به‌روز استفاده کنید")}
+  };
+  $("#sf").onsubmit=e=>{
+    e.preventDefault();
+    const o=load("wg_gh",{});
+    o.owner=$("#g_o").value.trim();o.repo=$("#g_r").value.trim();
+    const t=$("#g_t").value.trim();if(t)o.token=t;
+    save("wg_gh",o);toast("تنظیمات ذخیره شد");renderList();
+  };
+  const cx=$("#cx");if(cx)cx.onclick=()=>{editId=null;renderList()};
+  document.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>{
+    const c=configs.find(x
